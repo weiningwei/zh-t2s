@@ -501,6 +501,35 @@ test('open shadow roots convert, observe and restore like document content', () 
   assert.equal(observations.length, 5, '重新开启时文档与两层 shadow 根重新观察');
 });
 
+test('detached shadow roots are pruned on the next scan while live ones stay observed', () => {
+  const h = loadUserscript({ dictionary: data([['繁體', '简体']]) });
+  const live = h.document.createElement('x-live');
+  const liveRoot = h.createShadowRoot();
+  const liveText = h.document.createTextNode('繁體');
+  live.shadowRoot = liveRoot;
+  liveRoot.host = live;
+  liveRoot.appendChild(liveText);
+  h.document.documentElement.appendChild(live);
+
+  const gone = h.document.createElement('x-gone');
+  const goneRoot = h.createShadowRoot();
+  goneRoot.host = gone;
+  gone.shadowRoot = goneRoot;
+  h.document.documentElement.appendChild(gone);
+
+  h.api.enqueueSubtree(h.document.documentElement);
+  assert.equal(h.api.shadowRootCount(), 2);
+  h.api.processQueue({ timeRemaining: () => 10 });
+  assert.equal(liveText.nodeValue, '简体');
+
+  gone.remove(); // 组件被移除：宿主不再 connected
+  const before = h.observations.length;
+  h.api.setState('s2t'); // 重写整页时顺带清理
+  assert.equal(h.api.shadowRootCount(), 1);
+  assert.ok(h.observations.length > before, '清理后重新连接存活的根');
+  assert.equal(h.observations.at(-1)[0], liveRoot);
+});
+
 test('ignored regions and script UI stay untouched across the shadow boundary', () => {
   const harness = loadUserscript({ dictionary: data([['繁體', '简体']]) });
   const { api, document, observations } = harness;

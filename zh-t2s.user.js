@@ -944,6 +944,7 @@
 
   /** 全量收集：先把视口位置的内容排到队首，再扫整篇文档 */
   function enqueueDocument() {
+    pruneShadowRoots(); // 顺带回收已移除组件的 shadow 根，避免重扫时反复遍历
     enqueueViewportHint();
     enqueueSubtree(document.documentElement);
   }
@@ -967,8 +968,10 @@
 
   function registerShadowRoot(root) {
     if (!root || shadowRoots.has(root)) return;
+    // 宿主已不在文档里：登记了也只会在下次重扫时被清掉，直接跳过
+    if (!root.host || !root.host.isConnected) return;
     // 宿主处在排除标签或忽略区域内（含脚本自己的设置面板）：整棵 shadow 树都不登记
-    if (root.host && shouldSkipElement(root.host)) return;
+    if (shouldSkipElement(root.host)) return;
     shadowRoots.add(root); // 先登记，避免嵌套展开时重复进入
     shadowObserver.observe(root, observerOptions());
     enqueueSubtree(root);
@@ -977,6 +980,19 @@
   function releaseShadowRoots() {
     shadowObserver.disconnect();
     shadowRoots.clear();
+  }
+
+  /** 组件被移除后，它的 shadow 根仍被 Set 与观察者引用：重扫前剔除并重连存活根。
+   *  否则 SPA 反复重建组件（虚拟列表、无限滚动）会一直累积整棵 shadow 树。 */
+  function pruneShadowRoots() {
+    const stale = [];
+    shadowRoots.forEach((root) => {
+      if (!root.host || !root.host.isConnected) stale.push(root);
+    });
+    if (!stale.length) return;
+    stale.forEach((root) => shadowRoots.delete(root));
+    shadowObserver.disconnect();
+    shadowRoots.forEach((root) => shadowObserver.observe(root, observerOptions()));
   }
 
   /* ============================================================
@@ -1252,6 +1268,7 @@
   }
 
   function reconvertAll() {
+    pruneShadowRoots();
     walkAllRoots(rewriteTextNode, rewriteAttributes);
   }
 

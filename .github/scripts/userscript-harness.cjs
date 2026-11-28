@@ -280,7 +280,8 @@ function loadUserscript({ dictionary = { t2s: [], s2t: [] }, whitelist = [],
       panelOpen: () => floatPanelOpen,
       preference: () => sitePreference,
       lastPage: () => lastPageDirection,
-      snapshot: () => ({ dictionary, dictionaryTries, dictionaryNonHanStart })
+      snapshot: () => ({ dictionary, dictionaryTries, dictionaryNonHanStart }),
+      shadowRootCount: () => shadowRoots.size
     };
   })();`), sandbox, { filename: 'zh-t2s.user.js', timeout: 1000 });
 
