@@ -483,15 +483,15 @@
     return true;
   }
 
-  /** 其他标签页改了快捷键：读回来并刷新菜单与面板 */
+  /** 其他标签页改了快捷键：只读回内存并返回是否有变化，重绘交给调用方
+   *  （refreshMenu 会顺带重绘打开的面板，这里再画一次就是重复工作）。 */
   function syncShortcutsFromStorage() {
     const nextT2S = readShortcutConfig('t2s');
     const nextS2T = readShortcutConfig('s2t');
-    if (sameShortcut(nextT2S, shortcutT2S) && sameShortcut(nextS2T, shortcutS2T)) return;
+    if (sameShortcut(nextT2S, shortcutT2S) && sameShortcut(nextS2T, shortcutS2T)) return false;
     shortcutT2S = nextT2S;
     shortcutS2T = nextS2T;
-    refreshMenu();
-    if (floatPanel) renderFloatPanelContent();
+    return true;
   }
 
   /* ============================================================
@@ -1401,7 +1401,7 @@
       } else if (e.data && e.data.type === 'zh-t2s-traditional-style') {
         setTraditionalStyle(e.data.style);
       } else if (e.data && e.data.type === 'zh-t2s-shortcuts') {
-        syncShortcutsFromStorage();
+        if (syncShortcutsFromStorage()) refreshMenu();
       }
     });
   }
@@ -1411,7 +1411,7 @@
   function syncPageSettings() {
     if (typeof GM_getValue !== 'function') return;
     try {
-      syncShortcutsFromStorage(); // 快捷键全站共享，其他网站的标签页切回来时也要跟上
+      const shortcutsChanged = syncShortcutsFromStorage(); // 快捷键全站共享，切回前台也要跟上
       const saved = GM_getValue(STATE_KEY, 't2s');
       const nextState = saved === '0' ? 'off' : saved === '1' ? 't2s' : saved;
       const nextStyle = GM_getValue(TRAD_STYLE_KEY, 'tw');
@@ -1424,7 +1424,8 @@
       const ignoreChanged = JSON.stringify(ignoreRules) !== JSON.stringify(nextIgnore);
       const styleChanged = traditionalStyle !== nextStyle;
       const oldState = effectiveState();
-      const changed = dictionaryChanged || ignoreChanged || styleChanged || state !== nextState || sitePreference !== nextSite;
+      const changed = shortcutsChanged || dictionaryChanged || ignoreChanged || styleChanged ||
+        state !== nextState || sitePreference !== nextSite;
       if (!changed) return;
       const compiled = dictionaryChanged ? buildDictionaryTries(mergeDictionaries(nextDictionary, nextLocal)) : null;
       state = nextState; traditionalStyle = nextStyle; sitePreference = nextSite;
@@ -1543,8 +1544,7 @@
       const direction = shortcutCapture;
       if (!applyShortcut(direction, e)) { renderFloatPanelContent(); return; }
       shortcutCapture = null;
-      renderFloatPanelContent();
-      refreshMenu();
+      refreshMenu(); // 菜单标题与已打开的面板一起刷新，不必先单独重绘一次
       if (channel) { try { channel.postMessage({ type: 'zh-t2s-shortcuts' }); } catch (err) {} }
       return;
     }
