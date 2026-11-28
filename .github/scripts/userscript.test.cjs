@@ -1318,6 +1318,37 @@ test('ignore rules reject complex selectors and restore queued converted text', 
   assert.throws(() => h.api.validateIgnoreRules(['div > p']), /每行/);
 });
 
+const floatButtonOf = (h) => {
+  const button = h.document.documentElement.children.find((el) => (el.className || '').includes('zh-t2s-floatbtn'));
+  button.offsetWidth = 60;
+  button.offsetHeight = 28;
+  return button;
+};
+const dragFloatButton = async (h, button) => {
+  await button.fire('pointerdown', { button: 0, clientX: 10, clientY: 10 });
+  await h.document.fire('pointermove', { clientX: 60, clientY: 60 });
+  await h.document.fire('pointerup', {});
+  return button;
+};
+
+test('the click synthesized by a drag does not open the panel', async () => {
+  const h = loadUserscript({ floatButton: true });
+  h.api.start();
+  const button = await dragFloatButton(h, floatButtonOf(h));
+  await button.fire('click', { detail: 1, stopPropagation() {} });
+  assert.equal(h.api.panelOpen(), false, '拖动后的合成 click 被吞掉');
+});
+
+test('a drag that produced no click does not swallow the next real click', async () => {
+  const h = loadUserscript({ floatButton: true });
+  h.api.start();
+  await dragFloatButton(h, floatButtonOf(h)); // 松手在按钮外：没有合成 click
+  const button = floatButtonOf(h);
+  await button.fire('pointerdown', { button: 0, clientX: 20, clientY: 20 });
+  await button.fire('click', { detail: 1, stopPropagation() {} });
+  assert.equal(h.api.panelOpen(), true, '新手势的点击照常打开面板');
+});
+
 test('a throttled final batch schedules one trailing menu refresh', () => {
   const h = loadUserscript({ dictionary: data([['繁體', '简体']]) });
   const parent = h.document.createElement('p');

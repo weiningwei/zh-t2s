@@ -1797,7 +1797,10 @@
     floatBtn.appendChild(floatBtnLabel);
     floatBtn.addEventListener('click', (e) => {
       e.stopPropagation();
-      if (dragJustMoved) { dragJustMoved = false; return; } // 拖动结束的误触 click，吞掉
+      if (dragJustMoved) {
+        dragJustMoved = false;
+        if (e.detail > 0) return; // 同一次拖动合成的 click 才吞掉；键盘激活（detail 0）照常
+      }
       // 胶囊点击 = 展开/收起设置面板；面板已展开时再次点击直接关闭
       if (floatPanelOpen) closeFloatPanel();
       else openFloatPanel();
@@ -1873,6 +1876,9 @@
   // 拖动支持（Pointer Events 统一鼠标/触屏）：移动超 5px 视为拖动，否则视为点击
   function onFloatPointerDown(e) {
     if (e.button != null && e.button !== 0) return; // 仅左键/触摸
+    // 上一次拖动若没收到合成 click（松手在按钮外、触屏），标记会留到现在；
+    // 新的按下说明这是新手势，先清掉，否则这次点击会被误吞。
+    dragJustMoved = false;
     const rect = floatBtn.getBoundingClientRect();
     dragState = { startX: e.clientX, startY: e.clientY, origLeft: rect.left, origTop: rect.top, moved: false };
     document.addEventListener('pointermove', onFloatPointerMove);
