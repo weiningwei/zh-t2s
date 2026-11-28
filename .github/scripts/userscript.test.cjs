@@ -1318,6 +1318,27 @@ test('ignore rules reject complex selectors and restore queued converted text', 
   assert.throws(() => h.api.validateIgnoreRules(['div > p']), /每行/);
 });
 
+test('a throttled final batch schedules one trailing menu refresh', () => {
+  const h = loadUserscript({ dictionary: data([['繁體', '简体']]) });
+  const parent = h.document.createElement('p');
+  parent.appendChild(h.document.createTextNode('繁體'));
+  h.document.documentElement.appendChild(parent);
+  h.api.enqueueSubtree(h.document.documentElement);
+  h.api.processQueue({ timeRemaining: () => 10 }); // 第一批刷新并记下时间
+  const menus = h.menuRegistrations;
+
+  parent.appendChild(h.document.createTextNode('繁體'));
+  h.api.enqueueSubtree(parent);
+  h.api.processQueue({ timeRemaining: () => 10 }); // 1s 内：被节流
+  assert.equal(h.menuRegistrations, menus, '节流窗口内不立即重注册');
+
+  const entry = [...h.timers.entries()].at(-1);
+  assert.ok(entry && entry[1].delay > 0 && entry[1].delay <= 1000, '补排一次尾刷新');
+  h.timers.delete(entry[0]);
+  entry[1].fn();
+  assert.equal(h.menuRegistrations, menus + 4, '尾刷新把最终统计写进菜单');
+});
+
 test('a shortcut while paused applies the direction in a single pass', () => {
   const h = loadUserscript({ dictionary: data([['繁體', '简体']], [['繁體', '繁体字']]) });
   const parent = h.document.createElement('p');

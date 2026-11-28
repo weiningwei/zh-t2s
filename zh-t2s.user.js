@@ -1043,7 +1043,19 @@
   const hasRIC = typeof window.requestIdleCallback === 'function';
   let scheduled = false;
   let lastMenuRefresh = 0;              // 菜单刷新节流：避免动态内容持续到来时频繁重注册
+  let menuRefreshTimer = null;          // 被节流掉的最后一次刷新：补一次尾刷新，别让统计停在中途
   const MENU_REFRESH_INTERVAL = 1000;   // 最少间隔 1 秒
+
+  /** 节流窗口内的刷新合并成一次尾刷新；多次补排只保留一个定时器。 */
+  function scheduleMenuRefresh() {
+    if (menuRefreshTimer != null) return;
+    const wait = Math.max(0, MENU_REFRESH_INTERVAL - (Date.now() - lastMenuRefresh));
+    menuRefreshTimer = setTimeout(() => {
+      menuRefreshTimer = null;
+      lastMenuRefresh = Date.now();
+      refreshMenu();
+    }, wait);
+  }
 
   function scheduleIdle() {
     if (scheduled) return;
@@ -1092,6 +1104,9 @@
       if (now - lastMenuRefresh >= MENU_REFRESH_INTERVAL) {
         lastMenuRefresh = now;
         refreshMenu();
+      } else if (!queue.size) {
+        // 这是最后一批：不会再有一次批次来刷新，补一次尾刷新显示最终统计。
+        scheduleMenuRefresh();
       }
     }
   }
@@ -1505,6 +1520,8 @@
     return `📊 ${stats.chars}字 / ${t}ms`;
   }
   function refreshMenu() {
+    // 本次已经是最新状态：取消排队中的尾刷新，避免重复重注册
+    if (menuRefreshTimer != null) { clearTimeout(menuRefreshTimer); menuRefreshTimer = null; }
     if (typeof GM_registerMenuCommand !== 'function') {
       console.warn('[zh-t2s] GM_registerMenuCommand 不可用，菜单禁用');
       return;

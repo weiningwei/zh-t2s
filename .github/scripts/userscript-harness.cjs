@@ -32,6 +32,7 @@ function loadUserscript({ dictionary = { t2s: [], s2t: [] }, whitelist = [],
   let readError = null;
   let scans = 0;
   let conversions = 0;
+  let menuRegistrations = 0;
   let reloads = 0;
 
   // 仅支持测试用到的选择器形态：tag、[attr]、tag[attr="value"]。
@@ -233,7 +234,7 @@ function loadUserscript({ dictionary = { t2s: [], s2t: [] }, whitelist = [],
       if (error) throw error;
       storage.set(key, structuredClone(value));
     },
-    GM_registerMenuCommand() { return 1; }, GM_unregisterMenuCommand() {},
+    GM_registerMenuCommand() { menuRegistrations++; return menuRegistrations; }, GM_unregisterMenuCommand() {},
     setTimeout(fn, delay) { timers.set(++timerId, { fn, delay }); return timerId; },
     clearTimeout(id) { timers.delete(id); },
     Blob,
@@ -314,6 +315,7 @@ function loadUserscript({ dictionary = { t2s: [], s2t: [] }, whitelist = [],
     setConfirmation(value) { confirmation = value; },
     get scans() { return scans; },
     get conversions() { return conversions; },
+    get menuRegistrations() { return menuRegistrations; },
     get reloads() { return reloads; },
     openEditor() {
       sandbox.api.openDictionaryEditor();
