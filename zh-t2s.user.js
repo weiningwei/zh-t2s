@@ -811,6 +811,18 @@
     }
   });
 
+  /** 视口优先要逐层向上补扫，但上层已经包含刚扫过的子树：用 REJECT 剪掉那一支，
+   *  避免同一段内容被遍历两三次。 */
+  function traverseFilter(skipSubtree) {
+    if (!skipSubtree) return TRAVERSE_FILTER;
+    return {
+      acceptNode(node) {
+        if (node === skipSubtree) return NodeFilter.FILTER_REJECT;
+        return node.nodeType === Node.ELEMENT_NODE ? NodeFilter.FILTER_ACCEPT : TEXT_FILTER.acceptNode(node);
+      }
+    };
+  }
+
   function convertTextNode(node) {
     const text = node.nodeValue;
     if (!text) return;
@@ -883,7 +895,7 @@
     });
   }
 
-  function enqueueSubtree(root, includeIgnored = false) {
+  function enqueueSubtree(root, includeIgnored = false, skipSubtree = null) {
     if (!root) return;
     const t = root.nodeType;
     if (t === Node.TEXT_NODE) { queue.add(root); return; }
@@ -900,7 +912,7 @@
     //   TEXT_FILTER 复用了 CJK 预检 + shouldSkipText；TreeWalker 不进入 shadow 树，
     //   所以宿主在这里发现后交给 registerShadowRoot 单独展开
     if (t === Node.ELEMENT_NODE && root.shadowRoot) registerShadowRoot(root.shadowRoot);
-    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, TRAVERSE_FILTER);
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, traverseFilter(skipSubtree));
     while (walker.nextNode()) {
       const node = walker.currentNode;
       if (node.nodeType === Node.ELEMENT_NODE) {
@@ -946,13 +958,16 @@
     // 停在顶部时文档顺序本来就等于视口顺序；但"顶部"要同时看文档滚动与内层容器滚动
     if (!leftDocumentTop(el)) return;
     const maxHeight = (Number(window.innerHeight) || 0) * VIEWPORT_HINT_SCREENS;
-    // 从命中元素往上取三层：最内层是“这一段”，上面两层覆盖到卡片 / 评论
+    // 从命中元素往上取三层：最内层是“这一段”，上面两层覆盖到卡片 / 评论。
+    // 每往上一层只补扫“上一层还没覆盖的部分”，否则内层子树会被重复遍历。
+    let covered = null;
     for (let depth = 0; depth < VIEWPORT_HINT_DEPTH && el && el !== document.body && el !== document.documentElement;
       depth++, el = el.parentElement) {
       // 外层比两屏还高就不再往上扩：它的子树大部分在视口外，排到队首会挤掉
       // 视口内的其他内容（侧栏、悬浮框），还要把这棵大树多遍历一遍。
       if (depth > 0 && exceedsHeight(el, maxHeight)) break;
-      enqueueSubtree(el);
+      enqueueSubtree(el, false, covered);
+      covered = el;
     }
   }
 
