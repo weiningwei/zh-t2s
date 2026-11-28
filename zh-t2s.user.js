@@ -733,10 +733,14 @@
     for (let ancestor = el; ancestor; ancestor = ancestorOf(ancestor)) {
       if (isSkipTag(ancestor) && !(forAttributes && ancestor === el && allowsOwnAttributes(ancestor))) return true;
       if (hasIgnoreClass(ancestor)) return true;
-      // 标签规则按大写比较：SVG／MathML 等外来元素的 nodeName 保留原本大小写。
-      if (ignoreRules.length && ((ignoreTags.size && ignoreTags.has(ancestor.nodeName.toUpperCase())) ||
-          ignoreIds.has(ancestor.getAttribute('id')) ||
-          (ignoreClasses.size && (ancestor.getAttribute('class') || '').split(/\s+/).some(name => ignoreClasses.has(name))))) return true;
+      // 标签规则按大写比较：SVG／MathML 等外来元素的 nodeName 保留原本大小写，
+      // tagKey 只在必要时生成新字符串。三条规则都先看集合是否有内容，避免白读属性。
+      if (ignoreRules.length) {
+        if (ignoreTags.size && ignoreTags.has(tagKey(ancestor))) return true;
+        if (ignoreIds.size && ignoreIds.has(ancestor.getAttribute('id'))) return true;
+        if (ignoreClasses.size &&
+            (ancestor.getAttribute('class') || '').split(/\s+/).some((name) => ignoreClasses.has(name))) return true;
+      }
     }
     return false;
   }
