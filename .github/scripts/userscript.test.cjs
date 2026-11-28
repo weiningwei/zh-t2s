@@ -1318,6 +1318,27 @@ test('ignore rules reject complex selectors and restore queued converted text', 
   assert.throws(() => h.api.validateIgnoreRules(['div > p']), /每行/);
 });
 
+test('rescans skip text that is already converted and unchanged', () => {
+  const h = loadUserscript({ dictionary: data([['繁體', '简体']]) });
+  const parent = h.document.createElement('div');
+  const text = h.document.createTextNode('繁體');
+  parent.appendChild(text);
+  h.document.documentElement.appendChild(parent);
+  h.api.enqueueSubtree(h.document.documentElement);
+  h.api.processQueue({ timeRemaining: () => 10 });
+  assert.equal(text.nodeValue, '简体');
+
+  h.api.enqueueSubtree(h.document.documentElement);
+  assert.equal(h.api.pending(), 0, '已转换且未改动的文本不再入队');
+
+  const fresh = h.document.createTextNode('繁體新');
+  parent.appendChild(fresh);
+  h.api.enqueueSubtree(h.document.documentElement);
+  assert.equal(h.api.pending(), 1, '新文本仍正常入队');
+  h.api.processQueue({ timeRemaining: () => 10 });
+  assert.equal(fresh.nodeValue, '简体新');
+});
+
 test('ignore rule changes rescan without reconverting converted text', () => {
   const h = loadUserscript({ dictionary: data([['繁體', '简体']]) });
   const parent = h.document.createElement('div');

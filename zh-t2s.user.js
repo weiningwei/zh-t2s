@@ -783,12 +783,22 @@
    *  预检前置：只收集含汉字或可能命中自定义词典的文本节点。 */
   const TEXT_FILTER = Object.freeze({
     acceptNode(node) {
-      // 已转换过的节点即使落在排除区域也放行，交给 processQueue 还原原文
-      if (textOriginal.has(node) && node.parentElement && shouldSkipElement(node.parentElement)) return NodeFilter.FILTER_ACCEPT;
       const value = node.nodeValue;
+      const parent = node.parentElement;
+      if (!parent) return NodeFilter.FILTER_REJECT;
+      // 祖先链只走一次：下面判定“是否已转换”和“是否可跳过”共用这次结果
+      const skipped = shouldSkipElement(parent);
+      if (textOriginal.has(node)) {
+        // 已转换过的节点落进排除区域也要放行，交给 processQueue 还原原文
+        if (skipped) return NodeFilter.FILTER_ACCEPT;
+        // 写过之后页面没再改：无须入队。方向／词典／字形变化由 reconvertAll 负责
+        if (textState.get(node) === value) return NodeFilter.FILTER_REJECT;
+      } else if (skipped) {
+        return NodeFilter.FILTER_REJECT;
+      }
       if (!value || !HAS_NON_SPACE.test(value)) return NodeFilter.FILTER_REJECT;
       if (!mayConvertText(value)) return NodeFilter.FILTER_REJECT;
-      if (shouldSkipText(node)) return NodeFilter.FILTER_REJECT;
+      if (inActiveEditable(node)) return NodeFilter.FILTER_REJECT;
       return NodeFilter.FILTER_ACCEPT;
     }
   });
