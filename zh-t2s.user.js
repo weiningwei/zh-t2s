@@ -2326,15 +2326,17 @@
       return button ? button.dataset.direction : 't2s';
     };
 
-    /** 用当前草稿预览示例文字：不写入存储，也不影响页面转换 */
-    function refresh() {
+    /** 用当前草稿预览示例文字：不写入存储，也不影响页面转换。
+     *  draft 由调用方解析好传入，避免同一次防抖里重复解析两遍。 */
+    function refresh(draft) {
       if (composing) return;
       const sample = input.value;
       if (!sample) { out.textContent = '预览结果会显示在这里'; return; }
       if (!hasOpenCC) { out.textContent = '转换引擎未加载，无法预览。'; return; }
-      let draft;
-      try { draft = readDraft(); }
-      catch (e) { out.textContent = '规则有误，无法预览。'; showStatus(e.message, true); return; }
+      if (draft === undefined) {
+        try { draft = readDraft(); }
+        catch (e) { out.textContent = '规则有误，无法预览。'; showStatus(e.message, true); return; }
+      }
       const key = (isSite() ? 'site:' : 'global:') + JSON.stringify(draft); // 作用范围也算进缓存键
       if (!cache.tries || cache.key !== key) {
         cache = { key, tries: buildDictionaryTries(isSite() ? mergeDictionaries(dictionary, draft) : mergeDictionaries(draft, siteDictionary)).tries };
@@ -2347,11 +2349,12 @@
     }
 
     /** 独立于预览的输入反馈：解析成功显示条数，失败显示首条错误 */
-    function feedback() {
+    function feedback(draft) {
       if (composing) return;
-      let draft;
-      try { draft = readDraft(); }
-      catch (e) { showStatus(e.message, true); return; }
+      if (draft === undefined) {
+        try { draft = readDraft(); }
+        catch (e) { showStatus(e.message, true); return; }
+      }
       const total = draft.t2s.length + draft.s2t.length;
       if (!total) { showStatus('还没有规则。每行一条：原词 => 替换。'); return; }
       showStatus('已识别 ' + total + ' 条规则（繁→简 ' + draft.t2s.length + ' 条，简→繁 ' + draft.s2t.length + ' 条）。');
@@ -2361,7 +2364,13 @@
     function schedule() {
       clearTimeout(timer);
       if (composing) return;
-      timer = setTimeout(() => { if (composing) return; feedback(); refresh(); }, 300);
+      timer = setTimeout(() => {
+        if (composing) return;
+        let draft;
+        try { draft = readDraft(); } catch (e) { showStatus(e.message, true); return; }
+        feedback(draft);
+        refresh(draft);
+      }, 300);
     }
 
     return {
