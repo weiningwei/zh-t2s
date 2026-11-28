@@ -1318,6 +1318,21 @@ test('ignore rules reject complex selectors and restore queued converted text', 
   assert.throws(() => h.api.validateIgnoreRules(['div > p']), /每行/);
 });
 
+test('direction changes recount statistics instead of leaving them at zero', () => {
+  const h = loadUserscript({ dictionary: data([['繁體', '简体']]) });
+  const parent = h.document.createElement('div');
+  const text = h.document.createTextNode('繁體');
+  parent.appendChild(text);
+  h.document.documentElement.appendChild(parent);
+  h.api.enqueueSubtree(h.document.documentElement);
+  h.api.processQueue({ timeRemaining: () => 10 });
+  assert.equal(h.api.statistics().chars, 2);
+
+  h.api.setState('s2t');
+  assert.equal(text.nodeValue, '繁體');
+  assert.equal(h.api.statistics().chars, 2, '切换方向后按新结果重新计数');
+});
+
 test('rescans skip text that is already converted and unchanged', () => {
   const h = loadUserscript({ dictionary: data([['繁體', '简体']]) });
   const parent = h.document.createElement('div');

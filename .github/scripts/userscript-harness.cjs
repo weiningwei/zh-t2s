@@ -283,7 +283,8 @@ function loadUserscript({ dictionary = { t2s: [], s2t: [] }, whitelist = [],
       lastPage: () => lastPageDirection,
       snapshot: () => ({ dictionary, dictionaryTries, dictionaryNonHanStart }),
       shadowRootCount: () => shadowRoots.size,
-      pending: () => queue.size
+      pending: () => queue.size,
+      statistics: () => ({ ...stats })
     };
   })();`), sandbox, { filename: 'zh-t2s.user.js', timeout: 1000 });
 

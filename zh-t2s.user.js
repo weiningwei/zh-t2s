@@ -1262,7 +1262,10 @@
     }
     if (node.parentElement && shouldSkipElement(node.parentElement)) { restoreTextNode(node); return; }
     const out = safeConvert(orig);
-    if (node.nodeValue !== out) node.nodeValue = out;
+    if (node.nodeValue !== out) {
+      stats.chars += orig.length; // 与 convertTextNode 同口径：只统计真正改变的内容
+      node.nodeValue = out;
+    }
     textState.set(node, out);
   }
 
@@ -1276,7 +1279,10 @@
       if (cur == null) continue;
       if (!map || map.get(attr) !== cur) { origMap.delete(attr); continue; } // 页面已改动
       const out = safeConvert(orig);
-      if (cur !== out) el.setAttribute(attr, out);
+      if (cur !== out) {
+        stats.chars += orig.length;
+        el.setAttribute(attr, out);
+      }
       map.set(attr, out);
     }
   }
@@ -1339,7 +1345,9 @@
       const options = observerOptions();
       observer.observe(document.documentElement, options);
       shadowRoots.forEach((root) => shadowObserver.observe(root, options));
+      const started = performance.now();
       reconvertAll(); // 重写 + 补扫在同一次遍历里完成
+      stats.time += performance.now() - started; // 重写也是这批工作的一部分
     } else if (!wasActive && isActive && hasOpenCC) {
       // 从关闭到开启（同方向）
       convert = converterForState(newState);
