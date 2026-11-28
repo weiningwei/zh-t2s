@@ -131,6 +131,7 @@
 
   // 按钮类 input 的可见文字在 value 上（type=text 等的 value 是用户输入与表单默认值，不处理）
   const BUTTON_INPUT_TYPES = new Set(['button', 'submit', 'reset', 'image']);
+  const BUTTON_INPUT_ATTRS = CONVERTIBLE_ATTRS.concat('value'); // 拼一次，避免每个 input 重新分配
   const BUTTON_INPUT_SELECTOR = [...BUTTON_INPUT_TYPES].map((type) => 'input[type="' + type + '"]').join(',');
   const COLLECT_SELECTOR = ATTR_SELECTOR + ',' + BUTTON_INPUT_SELECTOR;
 
@@ -842,7 +843,7 @@
   function convertibleAttrs(el) {
     if (tagKey(el) !== 'INPUT') return CONVERTIBLE_ATTRS;
     const type = (el.getAttribute('type') || '').toLowerCase();
-    return BUTTON_INPUT_TYPES.has(type) ? CONVERTIBLE_ATTRS.concat('value') : CONVERTIBLE_ATTRS;
+    return BUTTON_INPUT_TYPES.has(type) ? BUTTON_INPUT_ATTRS : CONVERTIBLE_ATTRS;
   }
 
   function convertAttributes(el) {
