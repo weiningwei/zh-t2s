@@ -890,12 +890,6 @@
    * ============================================================ */
   const queue = new Set();
 
-  /** 将 root 子树内所有需要处理的节点入队
-   *  - Text 节点：TreeWalker 遍历收集（过滤 SKIP_TAGS 内的文本）
-   *  - shadow 宿主：同一次遍历发现，交给 4.1 展开其 shadow 树
-   *  - 属性元素：querySelectorAll 一次性查询（浏览器原生 C++ 实现，远快于 JS 逐元素 hasAttribute）
-   *    队列规模大幅缩小，去掉 90%+ 无目标属性的 Element 节点
-   */
   /** 属性元素交给原生选择器一次收集，比在 JS 里逐个 hasAttribute 快得多 */
   function enqueueAttributeElements(root) {
     if (root.nodeType === Node.ELEMENT_NODE && root.matches?.(COLLECT_SELECTOR)) queue.add(root);
@@ -904,6 +898,13 @@
     });
   }
 
+  /** 将 root 子树内所有需要处理的节点入队
+   *  - Text 节点：TreeWalker 遍历收集（过滤 SKIP_TAGS 内的文本）
+   *  - shadow 宿主：同一次遍历发现，交给 4.1 展开其 shadow 树
+   *  - 属性元素：querySelectorAll 一次性查询（浏览器原生 C++ 实现，远快于 JS 逐元素 hasAttribute）
+   *    队列规模大幅缩小，去掉 90%+ 无目标属性的 Element 节点
+   *  - skipSubtree：视口优先逐层上溯时，剪掉上一层已经扫过的分支
+   */
   function enqueueSubtree(root, includeIgnored = false, skipSubtree = null) {
     if (!root) return;
     const t = root.nodeType;
