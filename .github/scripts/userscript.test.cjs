@@ -1318,6 +1318,25 @@ test('ignore rules reject complex selectors and restore queued converted text', 
   assert.throws(() => h.api.validateIgnoreRules(['div > p']), /每行/);
 });
 
+test('a shortcut while paused applies the direction in a single pass', () => {
+  const h = loadUserscript({ dictionary: data([['繁體', '简体']], [['繁體', '繁体字']]) });
+  const parent = h.document.createElement('p');
+  const text = h.document.createTextNode('繁體');
+  parent.appendChild(text);
+  h.document.documentElement.appendChild(parent);
+  h.api.enqueueSubtree(h.document.documentElement);
+  h.api.processQueue({ timeRemaining: () => 10 });
+  assert.equal(text.nodeValue, '简体');
+
+  h.api.setPagePaused(true);
+  assert.equal(text.nodeValue, '繁體', '暂停会还原原文');
+  const before = h.scans;
+  h.api.setPageState('s2t');
+  assert.equal(h.scans - before, 1, '解除暂停与切换方向合并成一次扫描');
+  h.api.processQueue({ timeRemaining: () => 10 });
+  assert.equal(text.nodeValue, '繁体字');
+});
+
 test('direction changes recount statistics instead of leaving them at zero', () => {
   const h = loadUserscript({ dictionary: data([['繁體', '简体']]) });
   const parent = h.document.createElement('div');

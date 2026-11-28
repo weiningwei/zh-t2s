@@ -539,7 +539,7 @@
     return pageDirection();
   }
 
-  function setSitePreference(mode) {
+  function setSitePreference(mode, oldStateOverride) {
     if (!SITE_MODES.includes(mode)) return false;
     try {
       if (typeof GM_setValue !== 'function') throw new Error('当前环境不支持保存设置。');
@@ -552,7 +552,7 @@
       refreshMenu();
       return false;
     }
-    const oldState = effectiveState();
+    const oldState = oldStateOverride === undefined ? effectiveState() : oldStateOverride;
     sitePreference = mode;
     const resumed = pageDirection();
     if (resumed !== 'off') lastPageDirection = resumed; // 暂停期间也更新，避免恢复时沿用旧方向
@@ -602,9 +602,13 @@
   }
 
   function setPageState(direction) {
-    if (pagePaused) setPagePaused(false);
-    if (sitePreference === 'follow') setState(direction);
-    else setSitePreference(direction);
+    const wasPaused = pagePaused;
+    if (wasPaused) pagePaused = false;
+    // 暂停时整页已还原、没有留下任何记录：把旧状态当成 off，解除暂停与切换方向
+    // 合并成一次转换，避免先按保存的偏好扫一遍、再按新方向重写一遍。
+    const oldState = wasPaused ? 'off' : undefined;
+    if (sitePreference === 'follow') setState(direction, oldState);
+    else setSitePreference(direction, oldState);
   }
 
   /* ============================================================
@@ -1378,9 +1382,10 @@
     // off->off / 同状态: 无操作
   }
 
-  function setState(newState) {
-    if (!['off', 't2s', 's2t'].includes(newState) || state === newState) return;
-    const oldState = effectiveState();
+  function setState(newState, oldStateOverride) {
+    if (!['off', 't2s', 's2t'].includes(newState)) return;
+    if (state === newState && oldStateOverride === undefined) return;
+    const oldState = oldStateOverride === undefined ? effectiveState() : oldStateOverride;
     state = newState;
     const resumed = pageDirection();
     if (resumed !== 'off') lastPageDirection = resumed; // 暂停期间也更新，避免恢复时沿用旧方向
