@@ -1042,6 +1042,19 @@ test('hiding the float button from more-tools does not reopen the panel', () => 
   assert.equal(h.api.panelOpen(), false, '按钮都隐藏了，不能再把面板撑出来');
 });
 
+test('opening the dictionary editor syncs like returning to the tab', () => {
+  const unchanged = loadUserscript();
+  const scans = unchanged.scans;
+  unchanged.openEditor();
+  assert.equal(unchanged.scans, scans, '设置没变时不重扫');
+
+  const h = loadUserscript({ dictionary: data([['旧词', '旧']]) });
+  h.storage.set('zh-t2s-dictionary', data([['新词', '新']]));
+  const editor = h.openEditor();
+  assert.match(editor.get('[data-editor="t2s"]').value, /新词 => 新/, '打开编辑器即读到其他页面的改动');
+  assert.equal(h.api.safeConvert('新词'), '新');
+});
+
 test('the dictionary editor switches scope and saves to the selected one', async () => {
   const h = loadUserscript({ dictionary: data([['全域', '全站']]) });
   const editor = h.openEditor();

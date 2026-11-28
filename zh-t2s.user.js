@@ -349,19 +349,6 @@
     });
   }
 
-  /** 切回前台或打开词典编辑器时，读取最新词典并按需重扫 */
-  function syncDictionaryFromStorage() {
-    const next = readStoredDictionary();
-    let local;
-    try { local = readSiteDictionary(); } catch (e) { return; }
-    if (!next || (JSON.stringify(next) === JSON.stringify(dictionary) && JSON.stringify(local) === JSON.stringify(siteDictionary))) return;
-    siteDictionary = local;
-    dictionary = next;
-    dictionaryTries = compileDictionary(next);
-    if (effectiveState() !== 'off') applyState(effectiveState(), effectiveState(), true);
-    refreshMenu();
-  }
-
   // 跨标签页同步（同源标签页之间实时同步状态；@noframes 已禁止 iframe 运行本脚本）
   let channel = null;
   try { channel = new BroadcastChannel('zh-t2s'); } catch (e) { channel = null; }
@@ -1449,6 +1436,7 @@
 
 
   // 一次读取、比较并安装配置，避免方向/字形/词典同时变化时反复全页重扫。
+  // 切回前台与打开词典编辑器共用这一条路径，避免两份近似实现各自漂移。
   function syncPageSettings() {
     if (typeof GM_getValue !== 'function') return;
     try {
@@ -2266,7 +2254,7 @@
   let dictionaryDialog = null;
   /** 词典编辑器弹窗骨架：dialog 元素 + shadow 根 + 样式与初始结构。
    *  只管结构与配色，草稿、预览与保存在调用方。 */
-  function buildDictionaryEditorDialog(editingSite) {
+  function buildDictionaryEditorDialog() {
     const { dialog, root } = createDialogShell('自定义词典');
     root.innerHTML = `
       <style>
@@ -2419,9 +2407,9 @@
     if (floatPanelOpen) restorePanelAfterTools = true; // 从面板进来的，关闭后回到面板
     closeFloatPanel();
     if (dictionaryDialog) { dictionaryDialog.focus(); return; }
-    syncDictionaryFromStorage(); // 不依赖 visibilitychange，重新打开即可读取其他页面的修改
+    syncPageSettings(); // 与切回前台同一套同步：打开编辑器就能看到其他页面的最新设置
 
-    const { dialog, root } = buildDictionaryEditorDialog(editingSite);
+    const { dialog, root } = buildDictionaryEditorDialog();
     const editors = {
       t2s: root.querySelector('[data-editor="t2s"]'),
       s2t: root.querySelector('[data-editor="s2t"]')
