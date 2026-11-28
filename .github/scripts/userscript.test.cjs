@@ -1318,6 +1318,32 @@ test('ignore rules reject complex selectors and restore queued converted text', 
   assert.throws(() => h.api.validateIgnoreRules(['div > p']), /每行/);
 });
 
+test('ignore rule changes rescan without reconverting converted text', () => {
+  const h = loadUserscript({ dictionary: data([['繁體', '简体']]) });
+  const parent = h.document.createElement('div');
+  const text = h.document.createTextNode('繁體');
+  parent.appendChild(text);
+  h.document.documentElement.appendChild(parent);
+  h.api.enqueueSubtree(h.document.documentElement);
+  h.api.processQueue({ timeRemaining: () => 10 });
+  assert.equal(text.nodeValue, '简体');
+
+  const before = h.conversions;
+  h.api.saveIgnoreRules(['.quote']);
+  h.api.processQueue({ timeRemaining: () => 10 });
+  assert.equal(h.conversions, before, '保存规则不重算已有文本');
+
+  parent.setAttribute('class', 'quote');
+  h.api.enqueueSubtree(parent);
+  h.api.processQueue({ timeRemaining: () => 10 });
+  assert.equal(text.nodeValue, '繁體', '新覆盖的区域还原原文');
+
+  parent.setAttribute('class', '');
+  h.api.enqueueSubtree(parent);
+  h.api.processQueue({ timeRemaining: () => 10 });
+  assert.equal(text.nodeValue, '简体', '放开的区域重新转换');
+});
+
 test('foreground sync merges settings once and unchanged settings do not scan', () => {
   const h = loadUserscript();
   const before = h.scans;

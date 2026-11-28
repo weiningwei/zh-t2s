@@ -31,6 +31,7 @@ function loadUserscript({ dictionary = { t2s: [], s2t: [] }, whitelist = [],
   let writeError = null;
   let readError = null;
   let scans = 0;
+  let conversions = 0;
   let reloads = 0;
 
   // 仅支持测试用到的选择器形态：tag、[attr]、tag[attr="value"]。
@@ -242,7 +243,7 @@ function loadUserscript({ dictionary = { t2s: [], s2t: [] }, whitelist = [],
     // 视口字段由 setViewport 统一写入：假 DOM 没有排版，尺寸与滚动位置没有可推导
     // 的来源，只能由用例声明；默认停在顶部，脚本不会走视口优先分支。
     // 不测 OpenCC 自身的字形字典；用恒等转换器隔离脚本的自定义规则行为。
-    OpenCC: hasOpenCC ? { Converter: () => text => text } : undefined,
+    OpenCC: hasOpenCC ? { Converter: () => text => { conversions++; return text; } } : undefined,
     confirm(message) { confirmations.push(message); return confirmation; },
     addEventListener() {}, removeEventListener() {}, // 面板会在 window 上挂 resize 监听，桩掉即可
     // 媒体查询：默认全部不匹配，用例用 setMedia 打开需要的偏好
@@ -310,6 +311,7 @@ function loadUserscript({ dictionary = { t2s: [], s2t: [] }, whitelist = [],
     failReads(error) { readError = error; },
     setConfirmation(value) { confirmation = value; },
     get scans() { return scans; },
+    get conversions() { return conversions; },
     get reloads() { return reloads; },
     openEditor() {
       sandbox.api.openDictionaryEditor();

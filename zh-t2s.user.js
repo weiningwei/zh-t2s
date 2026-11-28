@@ -673,7 +673,7 @@
     all[location.hostname] = next;
     GM_setValue(IGNORE_RULES_KEY, all);
     installIgnoreRules(next);
-    if (effectiveState() !== 'off') applyState(effectiveState(), effectiveState(), true);
+    if (effectiveState() !== 'off') rescanAfterIgnoreChange();
     refreshMenu();
   }
   function openIgnoreRules() {
@@ -1293,6 +1293,18 @@
     scheduleIdle();
   }
 
+  /** 忽略规则只决定“哪些区域参与转换”：新覆盖的区域还原原文，放开的区域重新入队，
+   *  其余文本不必重算。观察选项（id 过滤）也需要按新规则重连一次。 */
+  function rescanAfterIgnoreChange() {
+    const options = observerOptions();
+    const roots = [...shadowRoots]; // 扫描中新登记的根由 registerShadowRoot 自己展开
+    observer.observe(document.documentElement, options);
+    roots.forEach((root) => shadowObserver.observe(root, options));
+    enqueueSubtree(document.documentElement);
+    roots.forEach((root) => enqueueSubtree(root));
+    scheduleIdle();
+  }
+
   /** 应用状态转移（不写存储、不广播，仅做实际工作） */
   function applyState(oldState, newState, conversionChanged = false) {
     if (!hasOpenCC || (oldState === 'off' && newState === 'off')) return;
@@ -1406,7 +1418,12 @@
         dictionaryTries = compiled.tries; dictionaryNonHanStart = compiled.nonHanStart;
       }
       if (ignoreChanged) installIgnoreRules(nextIgnore);
-      applyState(oldState, effectiveState(), dictionaryChanged || ignoreChanged || (styleChanged && effectiveState() === 's2t'));
+      const nextEffective = effectiveState();
+      const stateChanged = oldState !== nextEffective;
+      const reconverted = dictionaryChanged || (styleChanged && nextEffective === 's2t');
+      applyState(oldState, nextEffective, reconverted);
+      // 忽略规则单独变化时，applyState 没有工作可做：只还原/补扫，不重算整页文本。
+      if (ignoreChanged && !reconverted && !stateChanged && nextEffective !== 'off') rescanAfterIgnoreChange();
       refreshMenu();
     } catch (e) { console.warn('[zh-t2s] 设置同步失败，稍后重试。', e); }
   }
