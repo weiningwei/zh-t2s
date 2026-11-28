@@ -2000,8 +2000,8 @@
 
 
   function manageSitePreference(host, mode) {
-    if (!Object.hasOwn(readSitePreferences(), host) || !SITE_MODES.includes(mode)) throw new Error('网站或方向无效。');
-    const next = readSitePreferences();
+    const next = readSitePreferences(); // 一次读取：合并旧白名单、遍历全部站点，别读两遍
+    if (!Object.hasOwn(next, host) || !SITE_MODES.includes(mode)) throw new Error('网站或方向无效。');
     next[host] = mode; // 显式 follow 解除旧白名单。
     GM_setValue(SITE_PREFERENCES_KEY, next);
     syncSitePreferenceFromStorage();
