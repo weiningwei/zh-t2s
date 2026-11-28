@@ -865,6 +865,14 @@
    *  - 属性元素：querySelectorAll 一次性查询（浏览器原生 C++ 实现，远快于 JS 逐元素 hasAttribute）
    *    队列规模大幅缩小，去掉 90%+ 无目标属性的 Element 节点
    */
+  /** 属性元素交给原生选择器一次收集，比在 JS 里逐个 hasAttribute 快得多 */
+  function enqueueAttributeElements(root) {
+    if (root.nodeType === Node.ELEMENT_NODE && root.matches?.(COLLECT_SELECTOR)) queue.add(root);
+    root.querySelectorAll?.(COLLECT_SELECTOR).forEach((el) => {
+      if (!isSkipTag(el) || allowsOwnAttributes(el)) queue.add(el);
+    });
+  }
+
   function enqueueSubtree(root, includeIgnored = false) {
     if (!root) return;
     const t = root.nodeType;
@@ -893,12 +901,8 @@
     }
 
     // 2) 属性元素：原生选择器一次性查询（包含 root 自身若命中）
-    try {
-      if (t === Node.ELEMENT_NODE && root.matches?.(COLLECT_SELECTOR)) queue.add(root);
-      root.querySelectorAll?.(COLLECT_SELECTOR).forEach((el) => {
-        if (!isSkipTag(el) || allowsOwnAttributes(el)) queue.add(el);
-      });
-    } catch (e) { /* querySelectorAll 在某些非标准节点上可能抛错，忽略 */ }
+    try { enqueueAttributeElements(root); }
+    catch (e) { /* querySelectorAll 在某些非标准节点上可能抛错，忽略 */ }
   }
 
   const VIEWPORT_HINT_DEPTH = 3;   // 从命中元素向上取几层祖先
@@ -1267,9 +1271,26 @@
     }
   }
 
+  /** 方向／字形／词典变化：按记录的原文重写，并在同一次遍历里补齐没记录的节点。
+   *  以前重写完再调一次 enqueueSubtree，等于把整篇文档多走一遍。 */
   function reconvertAll() {
     pruneShadowRoots();
-    walkAllRoots(rewriteTextNode, rewriteAttributes);
+    const newRoots = [];
+    const visitText = (node) => {
+      rewriteTextNode(node);
+      if (textOriginal.has(node)) return;               // 刚按新配置重写过的节点
+      if (TEXT_FILTER.acceptNode(node) === NodeFilter.FILTER_ACCEPT) queue.add(node);
+    };
+    const visitElement = (el) => {
+      rewriteAttributes(el);
+      if (el.shadowRoot && !shadowRoots.has(el.shadowRoot)) newRoots.push(el.shadowRoot);
+    };
+    walkDom(document.documentElement, visitText, visitElement);
+    shadowRoots.forEach((root) => walkDom(root, visitText, visitElement));
+    try { enqueueAttributeElements(document.documentElement); }
+    catch (e) { /* 非标准节点上 querySelectorAll 可能抛错，忽略 */ }
+    newRoots.forEach((root) => registerShadowRoot(root)); // 新出现的根由它自己展开
+    scheduleIdle();
   }
 
   /** 应用状态转移（不写存储、不广播，仅做实际工作） */
@@ -1296,11 +1317,7 @@
       const options = observerOptions();
       observer.observe(document.documentElement, options);
       shadowRoots.forEach((root) => shadowObserver.observe(root, options));
-      reconvertAll();
-      // 还没参与过转换的节点（新内容、刚从排除区域放出来）仍需扫一次；刚全部重写过，
-      // 不必再按视口排序，普通全量扫描即可（省掉几次子树遍历）。
-      enqueueSubtree(document.documentElement);
-      scheduleIdle();
+      reconvertAll(); // 重写 + 补扫在同一次遍历里完成
     } else if (!wasActive && isActive && hasOpenCC) {
       // 从关闭到开启（同方向）
       convert = converterForState(newState);

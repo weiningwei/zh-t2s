@@ -1328,6 +1328,6 @@ test('foreground sync merges settings once and unchanged settings do not scan', 
   h.storage.set('zh-t2s-site-dictionaries', { 'example.test': { t2s: [], s2t: [['测试', 'test']] } });
   h.api.syncPageSettings();
   assert.equal(h.api.safeConvert('测试'), 'test');
-  assert.equal(h.scans - before, 2); // 一次还原 + 一次收集
+  assert.equal(h.scans - before, 1); // 重写与补扫合并成一次遍历
   assert.equal(h.broadcasts.length, 0);
 });
